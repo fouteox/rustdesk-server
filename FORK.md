@@ -55,8 +55,34 @@ Versions are `<upstream version>-ws.<revision>`, for example `1.1.17-ws.1`.
 
 ## Following upstream
 
-Merge `rustdesk/rustdesk-server` `master` into the default branch, run `cargo test`, then
-publish a new revision with the workflow. The fork's code lives in `src/rendezvous_server.rs`
-(everything named `stream_*` or `Stream*`, and `register_pk`), `src/peer.rs` (`via_stream`)
-and `src/relay_server.rs` (`REAL_IP_HEADER`). The test `websocket_peer_registers_and_is_reached_on_its_connection`
-covers the whole path.
+`.github/workflows/sync-upstream.yml` runs every day and needs no secret:
+
+1. `.github/scripts/import-upstream.sh` takes the upstream `master` commits that are at least
+   72 hours old and applies their diff as one commit, without anything under `.github/`. The
+   last imported upstream commit is recorded in `.github/upstream-commit`. Upstream can never
+   add or change a workflow of this repository.
+2. `cargo test` runs on the result. A conflict or a failing test stops the run before anything
+   is pushed, and the published image stays the previous one.
+3. The import is pushed to `master`, then `build-image.yml` publishes the next revision when
+   the code differs from the last published version. A change merged by hand is published the
+   same way, on the next run or with "Run workflow".
+4. Renovate proposes the new version to fouteox/gitops, where it is merged by hand.
+
+The fork does not merge upstream, so GitHub shows it behind `rustdesk/rustdesk-server`. That
+is expected: `.github/upstream-commit` is the reference.
+
+After a conflict, import by hand, on a branch of `master`:
+
+```sh
+last=$(cat .github/upstream-commit)
+git fetch https://github.com/rustdesk/rustdesk-server.git master
+target=<the upstream commit named by the failed run>
+git diff --binary "$last" "$target" -- . ':(exclude).github' ':(exclude)libs/hbb_common' | git apply --3way --index
+git update-index --cacheinfo "160000,$(git rev-parse "$target:libs/hbb_common"),libs/hbb_common"
+echo "$target" > .github/upstream-commit
+```
+
+Resolve the conflicts, run `cargo test`, commit, merge. The fork's code lives in
+`src/rendezvous_server.rs` (everything named `stream_*` or `Stream*`, and `register_pk`),
+`src/peer.rs` (`via_stream`) and `src/relay_server.rs` (`REAL_IP_HEADER`). The test
+`websocket_peer_registers_and_is_reached_on_its_connection` covers the whole path.
