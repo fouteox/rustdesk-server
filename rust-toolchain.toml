@@ -1,0 +1,3 @@
+# Same compiler locally, in CI and in the Dockerfile (rust:1.100.1-alpine).
+[toolchain]
+channel = "1.100.1"
