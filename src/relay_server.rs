@@ -456,12 +456,18 @@ async fn make_pair(
             // reverse proxy, which overwrites these headers, should be able to
             // connect to it.
             // https://github.com/rustdesk/rustdesk-server/issues/634
-            let real_ip = headers
-                .get("X-Real-IP")
-                .or_else(|| headers.get("X-Forwarded-For"))
-                .and_then(|header_value| header_value.to_str().ok());
+            // REAL_IP_HEADER (fork addition) names the one header to trust, e.g. CF-Connecting-IP.
+            let real_ip_header = std::env::var("REAL_IP_HEADER").unwrap_or_default();
+            let real_ip = if real_ip_header.trim().is_empty() {
+                headers
+                    .get("X-Real-IP")
+                    .or_else(|| headers.get("X-Forwarded-For"))
+            } else {
+                headers.get(real_ip_header.trim())
+            }
+            .and_then(|header_value| header_value.to_str().ok());
             if let Some(ip) = real_ip {
-                if let Ok(ip) = ip.parse() {
+                if let Ok(ip) = ip.trim().parse() {
                     addr = SocketAddr::new(ip, addr.port());
                 }
             }
