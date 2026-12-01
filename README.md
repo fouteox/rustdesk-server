@@ -1,5 +1,9 @@
 # RustDesk Server Program
 
+> [!NOTE]
+> This is a fork that adds peer registration over WebSocket to the open-source server, for
+> deployments behind an HTTP reverse proxy or a tunnel. See [FORK.md](FORK.md).
+
 [![build](https://github.com/rustdesk/rustdesk-server/actions/workflows/build.yaml/badge.svg)](https://github.com/rustdesk/rustdesk-server/actions/workflows/build.yaml)
 
 [**Download**](https://github.com/rustdesk/rustdesk-server/releases)
