@@ -68,6 +68,9 @@ Versions are `<upstream version>-ws.<revision>`, for example `1.1.17-ws.1`.
    same way, on the next run or with "Run workflow".
 4. Renovate proposes the new version to fouteox/gitops, where it is merged by hand.
 
+Each run enables the workflow again: GitHub disables a schedule after 60 days without activity
+in a public repository, and upstream can stay quiet that long.
+
 The fork does not merge upstream, so GitHub shows it behind `rustdesk/rustdesk-server`. That
 is expected: `.github/upstream-commit` is the reference.
 
