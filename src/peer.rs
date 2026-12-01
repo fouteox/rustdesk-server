@@ -42,6 +42,9 @@ pub(crate) struct Peer {
     pub(crate) info: PeerInfo,
     // pub(crate) disabled: bool,
     pub(crate) reg_pk: (u32, Instant), // how often register_pk
+    // Registered over a WebSocket connection: the server reaches this peer through that
+    // connection (see `stream_peers`), never by UDP to `socket_addr`.
+    pub(crate) via_stream: bool,
 }
 
 impl Default for Peer {
@@ -56,6 +59,7 @@ impl Default for Peer {
             // user: None,
             // disabled: false,
             reg_pk: (0, get_expired_time()),
+            via_stream: false,
         }
     }
 }
