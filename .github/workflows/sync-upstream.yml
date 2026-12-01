@@ -34,6 +34,13 @@ jobs:
       actions: write # start build-image.yml
       contents: write # push the import commit
     steps:
+      # GitHub disables a scheduled workflow after 60 days without activity in a public
+      # repository, and upstream can stay quiet that long. Enabling it again restarts that delay.
+      - name: Keep the schedule alive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable sync-upstream.yml --repo "$GITHUB_REPOSITORY"
+
       # The token stays in the checkout: the import commit is pushed with it.
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
