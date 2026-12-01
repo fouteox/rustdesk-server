@@ -1,0 +1,82 @@
+name: Follow upstream
+
+# Fork only. Every day: import the upstream commits that are at least 72 hours old, run the tests,
+# push the import, then publish a new image when the code differs from the last published version.
+#
+# The import is .github/scripts/import-upstream.sh: one commit carrying the upstream diff, without
+# anything under .github/. Upstream can never add or change a workflow here, so the default token
+# is enough and no secret is involved.
+#
+# The image is built by build-image.yml, started from here: its signature identity stays that
+# workflow on master, which the admission policy of fouteox/gitops pins. Renovate then proposes
+# the new version to fouteox/gitops, where it is merged by hand.
+#
+# A conflict or a failing test stops the run before anything is pushed: the job summary says what
+# to do, and the published image stays the previous one.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  sync:
+    name: Import upstream and publish
+    runs-on: ubuntu-latest
+    if: github.repository_owner != 'rustdesk' && github.ref == 'refs/heads/master'
+    permissions:
+      actions: write # start build-image.yml
+      contents: write # push the import commit
+    steps:
+      # The token stays in the checkout: the import commit is pushed with it.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Import upstream
+        id: import
+        run: .github/scripts/import-upstream.sh
+
+      # rustup installs the toolchain rust-toolchain.toml names.
+      - name: Run the tests on the import
+        if: steps.import.outputs.imported == 'true'
+        run: |
+          git submodule update --init --recursive
+          cargo test --locked
+
+      - name: Push the import
+        if: steps.import.outputs.imported == 'true'
+        env:
+          MESSAGE_FILE: ${{ steps.import.outputs.message_file }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --file "$MESSAGE_FILE"
+          git push origin HEAD:master
+
+      # Compares with the last published version rather than with this run's import, so a build
+      # that failed yesterday, or a change merged by hand, is published too.
+      - name: Publish when the code changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet --tags origin
+          upstream="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          published="$(git describe --tags --match '*-ws.*' --abbrev=0 HEAD 2>/dev/null || true)"
+          if [[ -n $published ]] && git diff --quiet "$published" HEAD -- . ':(exclude).github' ':(exclude)docs' ':(exclude)*.md'; then
+            echo "Nothing to publish: the code is the one of ${published}." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          last="$(git tag --list "${upstream}-ws.*" | sed 's/.*-ws\.//' | sort -n | tail -n 1)"
+          version="${upstream}-ws.$((${last:-0} + 1))"
+          gh workflow run build-image.yml --repo "$GITHUB_REPOSITORY" --ref master -f version="$version"
+          echo "Started build-image.yml for ${version} (last published: ${published:-none})." >> "$GITHUB_STEP_SUMMARY"
