@@ -1,0 +1,15 @@
+min_version = "2026.11.15"
+
+# Tools the workflows of this fork run outside a container. Each job installs
+# those it runs with .github/actions/setup-tools. This file stays under .github
+# with everything else the fork adds: the upstream import leaves .github out.
+[tools]
+cosign = "3.1.6"
+
+[settings]
+lockfile = true
+lockfile_platforms = ["macos-arm64", "linux-x64", "linux-arm64"]
+locked_verify_provenance = true
+
+[tool_config]
+locked = true
