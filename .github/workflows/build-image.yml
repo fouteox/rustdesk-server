@@ -162,10 +162,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # mise reads the tool declarations of the fork under .github.
+      - name: Check out .github
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          cosign-release: v3.1.5
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Check the mise tools contract
+        run: python3 .github/scripts/check-mise-tools.py
+
+      - name: Install Cosign
+        uses: $/.github/actions/setup-tools
+        with:
+          tools: cosign
 
       # The index is assembled under a staging tag only: the published tags are moved to it once it
       # is signed and attested, so a published tag never points to an unsigned image.
